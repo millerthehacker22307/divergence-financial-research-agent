@@ -1,133 +1,59 @@
-# DIVERGENCE — an autonomous financial research agent
+# DIVERGENCE
 
-**Finding the Next Signal · ATMOS 2026 (BITS Pilani, Hyderabad) · Track A — Banking, NBFCs & Financial Services**
-Participant: Mrityunjay Mishra (solo)
+An autonomous financial research agent that finds the next signal in banking, NBFC and financial-services companies — by computing where paired numbers that should move together have diverged persistently.
 
-Most AI finance tools summarise. DIVERGENCE investigates. It never starts
-from headlines: it builds a quarterly numeric panel from public sources,
-computes **paired series that should move together** — and investigates only
-where the pair **diverges persistently**. The discovery lives between the
-documents, in a broken numerical relationship, and every finding must
-survive a devil's-advocate pass and carry a falsification condition before
-it is written up in the brief's fixed 8-part format.
+Finding the Next Signal · ATMOS 2026 (BITS Pilani, Hyderabad) · Track A — Banking, NBFCs & Financial Services. Participant: Mrityunjay Mishra (solo).
 
-> Compute first, read second. The LLM (in the full build) cites computed
-> numbers; it never computes them. In this MVP every figure is produced by
-> deterministic pandas code from the fetched panel — clone the repo, run
-> it, and you get the same numbers.
+## The Problem
 
-## MVP scope (this repository)
+Most AI finance tools summarise headlines. The real discoveries in financial research live between the documents, in broken numerical relationships — for example, a bank's headline asset quality improving while the cushion underneath it quietly thins. Spotting that by hand means building quarterly panels, checking paired series and arguing against your own finding, which is slow and easy to get wrong.
 
-One end-to-end pipeline run on one Track A company — **HDFC Bank**
-(NSE: HDFCBANK) — exactly the Round 1 "strong signal" cut:
+## Why I Built It
 
-| Stage | What happens |
-|---|---|
-| 1 · Ingest | Screener.in public pages parsed live (standalone + consolidated quarterly results; annual balance sheet). Yahoo Finance price history fetched as market context (yfinance, chart-API fallback). |
-| 2 · Panel | 12 post-merger quarters (Sep-2023 → Jun-2026); the Jun-2023 pre-merger quarter is excluded as a structural break. Derived metrics: NII, interest burden, GNPA–NNPA gap, **implied provision coverage**. Mechanical one-off flags (Mar-2024, Jun-2025). |
-| 3 · Scan | Three paired-series detectors (asset-quality gap · growth gap · spread relief), one transparent score: `persistence × |drift| / σ`. |
-| 4 · Hypothesis | The winning divergence is written up from templates whose every number is read out of the panel — nothing is invented or hard-coded. |
-| 5 · Evidence | Claim-level trail with source classes and live links; strength graded by the fixed rubric from the Round 1 report. |
-| 6 · Report | The 8-part note as a professional PDF (Jinja2 → WeasyPrint), with the computed table and chart. |
+I built DIVERGENCE for the ATMOS 2026 hackathon to automate that investigation: build a quarterly numeric panel from public sources, compute paired series that should move together, and investigate only where the pair diverges persistently — then stress-test the finding before writing it up.
 
-## The sample discovery (HDFC Bank, run 15 Oct 2026)
+## How It Works
 
-> **HDFC Bank's headline asset quality looks healed — gross NPA has fallen
-> from its 1.42% peak (Dec-2024) to 1.17% (Jun-2026) — but the cushion
-> underneath it has thinned for 8 straight quarters: the provision coverage
-> implied by the bank's own GNPA/NNPA pair has slid from 73.9% (Sep-2023)
-> to 65.0% (Jun-2026), while net NPA, at 0.41%, is still higher than in
-> every quarter of the first panel year. Over the full panel the gross
-> ratio is down 0.17pp while the net ratio has not fallen at all.**
+DIVERGENCE runs a six-stage pipeline on one company at a time. It ingests public Screener.in pages live (standalone and consolidated quarterly results, plus the annual balance sheet) and fetches price history from Yahoo Finance as market context. It builds a panel of 12 post-merger quarters (Sep-2023 to Jun-2026; the Jun-2023 pre-merger quarter is excluded as a structural break) and derives metrics such as NII, interest burden, the GNPA-NNPA gap and implied provision coverage. Three paired-series detectors — asset-quality gap, growth gap and spread relief — scan for persistent divergence with one transparent score (persistence x |drift| / sigma). The winning divergence is written up from templates whose every number is read out of the panel, with a claim-level evidence trail, source classes and live links, and strength graded by a fixed rubric. Finally it produces the brief in a fixed 8-part format as a professional PDF (Jinja2 to WeasyPrint), with the computed table and chart. The sample discovery, from a run on 15 Oct 2026 on HDFC Bank (NSE: HDFCBANK): headline gross NPA fell from its 1.42% peak (Dec-2024) to 1.17% (Jun-2026), but the provision coverage implied by the bank's own GNPA/NNPA pair slid from 73.9% (Sep-2023) to 65.0% (Jun-2026) over 8 straight quarters, while net NPA, at 0.41%, was still higher than in every quarter of the first panel year. Evidence strength: MODERATE. A second, independent verification run on ICICI Bank is in the repository as a check on the method.
 
-**Evidence strength: MODERATE** — two independent source classes (results
-data parsed from Screener's render of the statutory results; independent
-filing coverage in the financial press corroborating the parsed figures to
-the crore), 8 quarters of persistence. Not Strong, honestly: the primary
-numeric trail is a single aggregator parse, and the strongest
-counterargument — a secured, mortgage-heavy merged book rationally needs
-less coverage, and technical write-offs mechanically compress the implied
-ratio — cannot be fully separated with public quarterly data alone. The
-full note (all 8 parts, counterargument and falsification condition
-included) is in [`examples/divergence_HDFCBANK_note.pdf`](examples/divergence_HDFCBANK_note.pdf);
-the panel it was computed from is [`examples/panel_HDFCBANK.csv`](examples/panel_HDFCBANK.csv).
+## Technologies Used
 
-Also flagged by the same scan, not headlined: funding-cost relief
-(interest burden, persistence 3, score 6.5) and the revenue-vs-profit
-growth gap (persistence 3, score 5.5).
+- Python, with pandas for the numeric panel
+- Screener.in public pages (parsed live) and Yahoo Finance (yfinance / chart API) as data sources
+- Jinja2 and WeasyPrint for the PDF report
+- No LLM is needed to run the MVP: every figure is produced by deterministic pandas code
 
-## Second-company verification (ICICI Bank, run 16 Oct 2026)
+## Architecture
 
-The same code, unchanged, was run end-to-end on a second Track A
-constituent to prove the pipeline is company-agnostic ahead of the finals
-live demo:
+The repository is a small Python pipeline: `run.py` is the CLI entry point for the six stages, `divergence/` holds the pipeline code, `tools/` holds helpers, `examples/` holds example runs, and `corroboration/` holds claim-level evidence files (including `hdfc_bank_icici_verification.json` for the ICICI Bank check). Data flows one way: ingest, panel, scan, hypothesis, evidence, report. There is no server and no database; each run fetches public data, computes the panel and writes the PDF and evidence files to disk.
 
-```bash
-python run.py --scrip ICICIBANK --name "ICICI Bank" --ticker ICICIBANK.NS
-```
-
-**Finding (MODERATE):** headline asset quality healed — GNPA down 1.10pp
-over the panel to 1.38% — while the implied provision coverage slid from
-82.7% to 74.6%, spending 6 straight quarters below its early-panel band
-(change-point Mar-2025), and net NPA fell just 0.08pp (0.43% → 0.35%)
-against the 1.10pp gross improvement. The bank's *disclosed* PCR for the
-latest quarter (74.7%, per filing coverage) cross-validates the implied
-figure (74.6%). Full note:
-[`examples/divergence_ICICIBANK_note.pdf`](examples/divergence_ICICIBANK_note.pdf);
-panel: [`examples/panel_ICICIBANK.csv`](examples/panel_ICICIBANK.csv).
-
-Independent corroboration is **data, not code**: `corroboration/<SCRIP>.json`
-holds the press-reported figures for a company, and the pipeline
-machine-checks them against the parsed panel (MATCH/MISMATCH is printed
-into the note's evidence section). A company with no corroboration file
-earns no press-evidence rows and its grade falls accordingly.
-
-## Run it
+## How to Run It
 
 ```bash
 pip install -r requirements.txt
-python run.py --scrip HDFCBANK --name "HDFC Bank" --ticker HDFCBANK.NS
-# -> output/divergence_HDFCBANK_note.pdf, panel CSV, evidence JSON, run log
+python run.py
 ```
 
-Any other bank/NBFC with a Screener page can be run the same way
-(`--scrip SBIN`, `--scrip ICICIBANK`, …) — no company-specific code exists
-in the pipeline; the finals build extends the metric library and source
-map to the whole of Track A.
+Clone the repository, install the requirements and run the pipeline; it fetches public data, computes the panel and writes the report. Every figure is produced by deterministic pandas code from the fetched panel, so running it again gives the same numbers.
 
-## Layout
+## Limitations
 
-```
-run.py                  CLI entry point (6 logged stages)
-divergence/
-  ingest.py             Screener parser + Yahoo context (timeout-guarded)
-  panel.py              Panel builder, derived metrics, one-off flags
-  engine.py             Divergence detectors, ranking, grading, narratives
-  evidence.py           Claim-level evidence store (source classes a–e)
-  report.py             Chart (matplotlib) + note renderer (WeasyPrint)
-  templates/note.html.j2  The 8-part research-note template
-corroboration/          Press-reported figures per company (data, machine-checked)
-examples/               Sample note PDFs + the panel CSVs they came from
-tools/make_demo_video.py  Renders the ≤2-min demo video from a real run log
-```
+- The MVP covers one company at a time and was run end-to-end on HDFC Bank, with ICICI Bank as a verification check.
+- It uses only public quarterly data, so some counterarguments — for example, whether a secured, mortgage-heavy merged book rationally needs less coverage — cannot be fully separated with public data alone.
+- The primary numeric trail for the sample finding is a single aggregator parse (Screener.in), corroborated by independent press coverage of the filings; that is why its evidence strength is graded MODERATE, not Strong.
+- This is research, not investment advice.
 
-## Honesty notes
+## What I'd Improve Next
 
-- **Implied PCR** = (GNPA − NNPA) / GNPA is an identity applied to the
-  reported ratios; it approximates the disclosed PCR (which excludes
-  technical write-offs). For Jun-2026 it gives 65.0%; the same identity on
-  the filing's absolute figures (GNPA Rs 35,846 cr, NNPA Rs 12,357 cr)
-  gives 65.5% — the two agree within ratio rounding, which is stated in
-  the note.
-- One-off quarters (expense / other-income outliers) are flagged
-  mechanically and can never serve as persistence evidence for flow pairs.
-- Public sources only; no paid or proprietary data; no investment advice —
-  every output is a research hypothesis with a falsification condition.
+- Run the pipeline across a full Track A company universe instead of one company at a time.
+- Add more paired-series detectors and more source classes for each claim.
+- Add the LLM layer described in the design (the LLM cites computed numbers; it never computes them).
+- Add automated re-runs when new quarterly results are published.
 
-## Roadmap to the finals (25 Oct 2026)
+## Engineering Decisions
 
-Filing-PDF parsing (BSE/NSE) as the primary source class · peer panel for
-sector-vs-company separation · hypothesis engine + devil's-advocate pass
-as separate reasoning steps · dry runs on every Track A NIFTY 50 company ·
-live run on the judges' company with the same generator that made the
-sample note.
+- **Compute first, read second over starting from headlines:** the pipeline builds a quarterly numeric panel and computes paired series before any narrative is written, so findings come from numbers rather than from what is already being said about a company.
+- **Deterministic pandas code over LLM-generated numbers:** every figure in the MVP is produced by code from the fetched panel, so a run is reproducible — clone the repo, run it, and you get the same numbers.
+- **Paired-series divergence over single-metric screening:** a single metric can improve while the relationship underneath breaks, so the detectors watch pairs that should move together and flag only persistent divergence.
+- **A devil's-advocate pass and a falsification condition over publishing a finding directly:** every finding must survive its strongest counterargument and state what would prove it wrong, which is what makes the brief honest about its limits.
+- **Public sources only over paid data:** Screener.in and Yahoo Finance are free and public, so anyone can reproduce the run with no subscriptions or credentials.
